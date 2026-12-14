@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тренажёр: как отличить текст ИИ от текста человека</title>
+<style>
+  /* ===== Общие стили ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #eef2f7;
+    color: #1f2937;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    font-size: 22px; /* крупный текст */
+    line-height: 1.45;
+  }
+  .quiz {
+    width: 100%;
+    max-width: 820px;
+    background: #ffffff;
+    border-radius: 18px;
+    box-shadow: 0 6px 24px rgba(30, 41, 59, 0.12);
+    padding: 28px 24px 32px;
+  }
+  h1 {
+    font-size: 28px;
+    text-align: center;
+    color: #1e3a5f;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    text-align: center;
+    color: #64748b;
+    font-size: 20px;
+    margin-bottom: 22px;
+  }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .progress-label { font-size: 20px; color: #475569; white-space: nowrap; }
+  .progress-bar {
+    flex: 1;
+    height: 14px;
+    background: #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #3b82f6;
+    border-radius: 8px;
+    transition: width 0.3s ease;
+  }
+  .question-text {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1e3a5f;
+    margin-bottom: 20px;
+  }
+  .answers { display: flex; flex-direction: column; gap: 14px; }
+  .answer-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-size: 22px;
+    font-family: inherit;
+    padding: 16px 18px;
+    border: 3px solid #cbd5e1;
+    border-radius: 14px;
+    background: #f8fafc;
+    color: #1f2937;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .answer-btn:hover:enabled { background: #eef4ff; border-color: #93c5fd; }
+  .answer-btn:disabled { cursor: default; }
+  .answer-btn.correct {
+    background: #dcfce7;
+    border-color: #22c55e;
+    font-weight: 700;
+  }
+  .answer-btn.wrong {
+    background: #fee2e2;
+    border-color: #ef4444;
+  }
+  .feedback {
+    margin-top: 22px;
+    border-radius: 14px;
+    padding: 18px;
+    display: none;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok   { background: #dcfce7; border: 2px solid #22c55e; }
+  .feedback.fail { background: #fee2e2; border: 2px solid #ef4444; }
+  .verdict { font-size: 24px; font-weight: 700; margin-bottom: 10px; }
+  .verdict.ok   { color: #15803d; }
+  .verdict.fail { color: #b91c1c; }
+  .correct-line { font-size: 22px; font-weight: 700; margin-bottom: 10px; color: #1f2937; }
+  .explanation { font-size: 21px; color: #334155; }
+  .controls {
+    margin-top: 26px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .btn-next {
+    font-size: 24px;
+    font-family: inherit;
+    font-weight: 700;
+    padding: 16px 40px;
+    border: none;
+    border-radius: 14px;
+    background: #2563eb;
+    color: #ffffff;
+    cursor: pointer;
+    display: none;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-next.show { display: inline-block; }
+  .btn-next:hover { background: #1d4ed8; }
+
+  /* ===== Экран результата ===== */
+  .result-screen { display: none; text-align: center; }
+  .result-screen.show { display: block; }
+  .result-title { font-size: 30px; font-weight: 700; color: #1e3a5f; margin-bottom: 16px; }
+  .score-big {
+    font-size: 64px;
+    font-weight: 800;
+    color: #2563eb;
+    margin: 12px 0;
+  }
+  .score-text { font-size: 24px; color: #334155; margin-bottom: 28px; }
+  .btn-restart {
+    font-size: 24px;
+    font-family: inherit;
+    font-weight: 700;
+    padding: 18px 48px;
+    border: none;
+    border-radius: 14px;
+    background: #16a34a;
+    color: #ffffff;
+    cursor: pointer;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-restart:hover { background: #15803d; }
+
+  @media (max-width: 600px) {
+    body { font-size: 20px; padding: 10px; }
+    .quiz { padding: 20px 16px 24px; }
+    h1 { font-size: 24px; }
+    .question-text { font-size: 22px; }
+    .answer-btn { font-size: 20px; padding: 14px; }
+    .btn-next { font-size: 22px; padding: 14px 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="quiz" id="quiz">
+
+  <!-- Экран вопроса -->
+  <div id="question-screen">
+    <h1>Текст ИИ или текст человека?</h1>
+    <div class="subtitle">Проверьте, как хорошо вы усвоили материал видеоурока</div>
+
+    <div class="progress-row">
+      <div class="progress-label" id="progress-label">Вопрос 1 из 8</div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <div class="question-text" id="question-text"></div>
+    <div class="answers" id="answers"></div>
+
+    <div class="feedback" id="feedback">
+      <div class="verdict" id="verdict"></div>
+      <div class="correct-line" id="correct-line"></div>
+      <div class="explanation" id="explanation"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-next" id="btn-next" type="button">Дальше</button>
+    </div>
+  </div>
+
+  <!-- Экран результата -->
+  <div class="result-screen" id="result-screen">
+    <div class="result-title">Результат</div>
+    <div class="score-big" id="score-big"></div>
+    <div class="score-text" id="score-text"></div>
+    <button class="btn-restart" id="btn-restart" type="button">Начать заново</button>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   ВОПРОСЫ ТРЕНАЖЁРА
+   Ниже — список вопросов. Каждый вопрос — это объект с полями:
+   - text         : текст вопроса (что выведется на экран);
+   - options      : варианты ответа (А, Б, В — по порядку);
+   - correctIndex : номер правильного варианта (счёт с 0: 0 = А, 1 = Б, 2 = В);
+   - explanation  : объяснение, которое показывается после ответа.
+   Чтобы изменить вопрос, ответ или объяснение — просто поправьте текст
+   в нужной строке. Порядок пунктов в options и значение correctIndex
+   должны соответствовать друг другу.
+   ===================================================================== */
+
+const QUESTIONS = [
+  {
+    // Вопрос 1
+    text: "Сколько детекторов проверяли в исследовании и какой максимальной точности достиг лучший из них?",
+    options: [
+      "А) 14 детекторов; лучший достиг 95%",
+      "Б) 14 детекторов; ни один не достиг 80%",
+      "В) 10 детекторов; лучший достиг 80%"
+    ],
+    correctIndex: 1, // Б
+    explanation: "В исследовании Communications of the ACM проверили 14 инструментов — и ни один не показал точность выше 80%. Каждый пятый ИИ-текст проходит незамеченным."
+  },
+  {
+    // Вопрос 2
+    text: "Что происходит с точностью детекторов, если заменить обычные символы на похожие из других алфавитов?",
+    options: [
+      "А) Точность не меняется",
+      "Б) Точность снижается на 40 процентных пунктов",
+      "В) Точность повышается на 40 процентных пунктов"
+    ],
+    correctIndex: 1, // Б
+    explanation: "В работе Лиама Дугана на 6 млн образцов замена похожих символов снижала точность в среднем на 40 п.п. А простые правки в настройках генерации поднимали ошибку выше 95%."
+  },
+  {
+    // Вопрос 3
+    text: "Какую долю ИИ-текстов правильно находил собственный детектор OpenAI по официальным данным января 2023 года?",
+    options: [
+      "А) 26%",
+      "Б) 62,5%",
+      "В) 88%"
+    ],
+    correctIndex: 0, // А
+    explanation: "Всего 26%. При этом 9% человеческих текстов ошибочно помечались как машинные. Уже в июле 2023 года OpenAI отключила детектор из-за низкой точности и рекомендовала не использовать его как основной инструмент решений."
+  },
+  {
+    // Вопрос 4
+    text: "Какая доля ИИ-текста избегает обнаружения при гибридном редактировании (по данным Computers & Education)?",
+    options: [
+      "А) До 26%",
+      "Б) До 62,5%",
+      "В) До 88%"
+    ],
+    correctIndex: 2, // В
+    explanation: "Исследование проанализировало более 280 000 работ и 13 детекторов. При гибридном редактировании до 88% ИИ-текста остаётся необнаруженным."
+  },
+  {
+    // Вопрос 5
+    text: "Как меняется обнаружение водяных знаков OpenAI при замене 25% слов синонимами?",
+    options: [
+      "А) Падает с 92% до 66%",
+      "Б) Падает с 92% до 17%",
+      "В) Не меняется"
+    ],
+    correctIndex: 1, // Б
+    explanation: "Замена 10% слов снижает обнаружение до 66%, а замена 25% — до 17%. Сама OpenAI подчёркивает: отсутствие водяного знака не доказывает человеческое авторство."
+  },
+  {
+    // Вопрос 6
+    text: "Какие сигналы оказались информативнее факта вставки текста при оценке самостоятельности ученика?",
+    options: [
+      "А) Длина текста и количество абзацев",
+      "Б) Активное время работы и линейность правок",
+      "В) Количество использованных синонимов"
+    ],
+    correctIndex: 1, // Б
+    explanation: "Сильнейшие сигналы — активное время (PR-AUC 0,93) и линейность правок. Проверка «вставка/набор» ловит лишь меньшинство: подозреваемые часто вводили чужой текст вручную."
+  },
+  {
+    // Вопрос 7
+    text: "Насколько точно преподаватели угадывают авторство текста без инструментов?",
+    options: [
+      "А) В 62,5% случаев",
+      "Б) В 88% случаев",
+      "В) В 95% случаев"
+    ],
+    correctIndex: 0, // А
+    explanation: "Лишь в 62,5% случаев — это ненамного лучше случайного угадывания. Полагаться на «чутьё» нельзя: нужна совокупность сигналов — история правок, устные вопросы, оценка процесса."
+  },
+  {
+    // Вопрос 8
+    text: "Какое главное правило сформулировано в выводе презентации?",
+    options: [
+      "А) Детектор — окончательное доказательство авторства",
+      "Б) Детектор — повод для разговора, но не доказательство; решение принимает человек",
+      "В) Если детектор не нашёл ИИ, текст точно написан человеком"
+    ],
+    correctIndex: 1, // Б
+    explanation: "Детекторы неточны и легко обходятся, поэтому решение принимает человек, а не алгоритм. Оценка процесса надёжнее анализа финального текста."
+  }
+];
+
+/* =====================================================================
+   НИЖЕ — ЛОГИКА ТРЕНАЖЁРА. Обычно менять её не нужно.
+   ===================================================================== */
+
+const LETTERS = ["А", "Б", "В", "Г"]; // буквы вариантов (до 4)
+
+// Элементы интерфейса
+const questionScreen = document.getElementById("question-screen");
+const resultScreen = document.getElementById("result-screen");
+const progressLabel = document.getElementById("progress-label");
+const progressFill = document.getElementById("progress-fill");
+const questionText = document.getElementById("question-text");
+const answersBox = document.getElementById("answers");
+const feedback = document.getElementById("feedback");
+const verdict = document.getElementById("verdict");
+const correctLine = document.getElementById("correct-line");
+const explanation = document.getElementById("explanation");
+const btnNext = document.getElementById("btn-next");
+const scoreBig = document.getElementById("score-big");
+const scoreText = document.getElementById("score-text");
+const btnRestart = document.getElementById("btn-restart");
+
+// Состояние тренажёра (исходные значения)
+const initialState = { current: 0, score: 0, answered: false };
+let state;
+
+// Функция сброса к исходным значениям
+function resetState() {
+  state = { current: 0, score: 0, answered: false };
+}
+
+// Показать вопрос с номером index
+function showQuestion(index) {
+  state.answered = false;
+  const q = QUESTIONS[index];
+
+  progressLabel.textContent = "Вопрос " + (index + 1) + " из " + QUESTIONS.length;
+  progressFill.style.width = (index / QUESTIONS.length * 100) + "%";
+
+  questionText.textContent = q.text;
+  answersBox.innerHTML = "";
+
+  // Создаём кнопки вариантов
+  q.options.forEach(function(option, i) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "answer-btn";
+    btn.textContent = option;
+    btn.addEventListener("click", function() {
+      selectAnswer(i, btn);
+    });
+    answersBox.appendChild(btn);
+  });
+
+  // Скрываем блок обратной связи и кнопку «Дальше»
+  feedback.classList.remove("show", "ok", "fail");
+  btnNext.classList.remove("show");
+}
+
+// Обработка выбора варианта
+function selectAnswer(index, chosenBtn) {
+  if (state.answered) return; // уже отвечено — игнорируем
+  state.answered = true;
+
+  const q = QUESTIONS[state.current];
+  const correct = index === q.correctIndex;
+
+  // Подсветка: правильный — зелёным, ошибочный выбор — красным
+  const buttons = answersBox.querySelectorAll(".answer-btn");
+  buttons.forEach(function(btn, i) {
+    btn.disabled = true;
+    if (i === q.correctIndex) btn.classList.add("correct");
+  });
+  if (!correct) chosenBtn.classList.add("wrong");
+
+  if (correct) state.score++;
+
+  // Обратная связь: верно/неверно, правильный ответ, объяснение
+  verdict.textContent = correct ? "Верно!" : "Неверно.";
+  verdict.className = "verdict " + (correct ? "ok" : "fail");
+  feedback.classList.add("show", correct ? "ok" : "fail");
+
+  correctLine.textContent = "Правильный ответ: " + q.options[q.correctIndex];
+  explanation.textContent = q.explanation;
+
+  // Кнопка «Дальше»
+  btnNext.classList.add("show");
+  btnNext.textContent = (state.current + 1 < QUESTIONS.length) ? "Дальше" : "Показать результат";
+}
+
+// Переход к следующему вопросу или к результату
+btnNext.addEventListener("click", function() {
+  const next = state.current + 1;
+  if (next < QUESTIONS.length) {
+    state.current = next;
+    showQuestion(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    showResult();
+  }
+});
+
+// Экран результата
+function showResult() {
+  questionScreen.style.display = "none";
+  resultScreen.classList.add("show");
+
+  const total = QUESTIONS.length;
+  const percent = Math.round(state.score / total * 100);
+
+  scoreBig.textContent = state.score + " / " + total;
+  scoreText.textContent = "Это " + percent + "% правильных ответов.";
+
+  progressFill.style.width = "100%";
+}
+
+// Кнопка «Начать заново» — возврат к исходным значениям
+btnRestart.addEventListener("click", function() {
+  resetState();
+  resultScreen.classList.remove("show");
+  questionScreen.style.display = "block";
+  showQuestion(0);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+// Запуск тренажёра
+resetState();
+showQuestion(0);
+</script>
+
+</body>
+</html>
